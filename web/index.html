@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise Integration Middleware Hub &amp; Evaluation Workbench</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">EIM</div>
+      <div>
+        <h1>Enterprise Integration Middleware Hub</h1>
+        <p class="subtitle">Live API &amp; Application Mediation Prototype + 14-Platform Evaluation &amp; Benchmark Harness</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="healthBadge" class="badge badge-ok">HUB ONLINE</span>
+      <button id="btnResetFaults" class="btn btn-secondary">Reset Faults &amp; Breakers</button>
+      <button id="btnQuickExport" class="btn btn-primary">Export Evaluation (.md)</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="hub">1. Live Middleware Hub</button>
+    <button class="tab" data-tab="benchmarks">2. Live Benchmark Harness</button>
+    <button class="tab" data-tab="matrix">3. 14-Platform Matrix</button>
+    <button class="tab" data-tab="recommender">4. Architecture &amp; 3-Yr TCO</button>
+    <button class="tab" data-tab="observability">5. Traces, DLQ &amp; Export</button>
+  </nav>
+
+  <main class="container">
+    <!-- Global Live KPI Strip -->
+    <section class="kpi-strip" id="kpiStrip">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Requests</span>
+        <strong class="kpi-value" id="kpiTotal">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Success Rate</span>
+        <strong class="kpi-value ok" id="kpiSuccess">100%</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Latency p50 / p95 / p99</span>
+        <strong class="kpi-value" id="kpiLatency">0 / 0 / 0 ms</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Retries Executed</span>
+        <strong class="kpi-value warn" id="kpiRetries">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Event Bus Deliveries</span>
+        <strong class="kpi-value accent" id="kpiEvents">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Active DLQ Depth</span>
+        <strong class="kpi-value danger" id="kpiDlq">0</strong>
+      </div>
+    </section>
+
+    <!-- TAB 1: LIVE HUB -->
+    <section id="tab-hub" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>API &amp; Integration Flow Playground</h2>
+            <span class="pill">Live Runtime</span>
+          </div>
+          <div class="form-row">
+            <label for="routeSelect">Integration Pattern / Route</label>
+            <select id="routeSelect"></select>
+            <p id="routeDesc" class="muted small"></p>
+          </div>
+          <div class="grid-2-tight">
+            <div class="form-row">
+              <label for="apiKeySelect">API Key (Auth Gateway)</label>
+              <select id="apiKeySelect">
+                <option value="ent-key-partner-01">ent-key-partner-01 (B2B Partner - Valid)</option>
+                <option value="ent-key-mobile-02">ent-key-mobile-02 (Mobile App - Valid)</option>
+                <option value="ent-key-internal-99">ent-key-internal-99 (Orchestrator - Valid)</option>
+                <option value="invalid-key-401">invalid-key-401 (Test HTTP 401 Rejection)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="idemKeyInput">Idempotency-Key (Optional)</label>
+              <input id="idemKeyInput" type="text" placeholder="e.g. txn-order-8841 (test dedup)" />
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="payloadEditor">Request Payload (JSON)</label>
+            <textarea id="payloadEditor" rows="9" spellcheck="false"></textarea>
+          </div>
+          <div class="btn-row">
+            <button id="btnSendRequest" class="btn btn-primary">Send Live Request</button>
+            <button id="btnBurst5" class="btn btn-secondary">Burst 5x (Test CB / Retries)</button>
+          </div>
+
+          <div id="dispatchResultBox" class="result-panel hidden">
+            <div class="result-header">
+              <span id="dispatchStatusBadge" class="badge">200 OK</span>
+              <span id="dispatchCorrId" class="mono small muted"></span>
+            </div>
+            <h3>Pipeline Stage Waterfall</h3>
+            <div id="stageWaterfall" class="waterfall"></div>
+            <div class="grid-2-tight">
+              <div>
+                <h3>Transformed / Intermediate Wire Payload</h3>
+                <pre id="transformedPreview" class="code-box"></pre>
+              </div>
+              <div>
+                <h3>Aggregated API Response</h3>
+                <pre id="responsePreview" class="code-box"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Connected Applications &amp; Chaos Fault Injection</h2>
+            <span class="pill">Live Connectors</span>
+          </div>
+          <p class="muted small">
+            Inject latency, transient HTTP 503 failure rates, or full outages into any downstream app to watch retries,
+            circuit breakers, and Dead Letter Queue capture react live.
+          </p>
+          <div id="connectorsList" class="connector-grid"></div>
+
+          <div class="eventbus-box">
+            <h3>Event-Driven Pub/Sub Broker (Topics &amp; Consumers)</h3>
+            <div id="eventBusTopics" class="topic-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BENCHMARKS -->
+    <section id="tab-benchmarks" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Live Middleware Benchmark &amp; Chaos Stress Harness</h2>
+          <span class="pill">Empirical Measurement</span>
+        </div>
+        <div class="bench-controls">
+          <div class="form-row">
+            <label for="benchScenario">Benchmark Workload</label>
+            <select id="benchScenario">
+              <option value="full_suite">Full 7-Scenario Enterprise Suite (API + Batch + Events + Chaos)</option>
+              <option value="api_gateway_passthrough">API Gateway Pass-Through (Auth + Rate Limit)</option>
+              <option value="protocol_mediation_xml">Protocol Mediation (REST JSON &lt;-&gt; Legacy SOAP/XML)</option>
+              <option value="content_based_routing">Content-Based Router (VIP Fraud + ERP + Events)</option>
+              <option value="scatter_gather_360">Scatter-Gather 4-App Parallel Orchestration</option>
+              <option value="batch_etl_splitter_bulk">Batch Integration (Camel Splitter + Chunked Bulk Load)</option>
+              <option value="event_pubsub_fanout">Event-Driven Pub/Sub Fan-Out + PII Masking</option>
+              <option value="chaos_resilience_stress">Chaos Resilience Stress (30% ERP Faults + Retries/CB)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="benchRequests">Requests / Scenario</label>
+            <input id="benchRequests" type="number" min="10" max="200" value="40" />
+          </div>
+          <div class="form-row">
+            <label for="benchConcurrency">Concurrency Threads</label>
+            <input id="benchConcurrency" type="number" min="1" max="24" value="8" />
+          </div>
+          <div class="form-row align-end">
+            <button id="btnRunBenchmark" class="btn btn-primary">Run Live Benchmark</button>
+          </div>
+        </div>
+        <div id="benchStatus" class="muted small"></div>
+        <div id="benchResultsContainer" class="bench-results">
+          <p class="muted">Click <strong>Run Live Benchmark</strong> to execute concurrent workloads against the running middleware engine and measure throughput (RPS), latency percentiles (p50/p95/p99), and chaos resilience.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 14-PLATFORM MATRIX -->
+    <section id="tab-matrix" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Enterprise Integration Middleware Evaluation Matrix (14 Platforms)</h2>
+          <div class="filter-pills" id="categoryFilters">
+            <button class="filter-pill active" data-cat="All">All (14)</button>
+            <button class="filter-pill" data-cat="iPaaS & ESB">iPaaS &amp; ESB (5)</button>
+            <button class="filter-pill" data-cat="Open-Source & Event-Driven">Open-Source &amp; Event-Driven (5)</button>
+            <button class="filter-pill" data-cat="API Gateways & Cloud-Native">API Gateways &amp; Cloud-Native (4)</button>
+          </div>
+        </div>
+
+        <div class="preset-bar">
+          <span class="small muted">Weight Presets:</span>
+          <button class="btn btn-xs btn-secondary" data-preset="balanced">Balanced Enterprise</button>
+          <button class="btn btn-xs btn-secondary" data-preset="api_batch_camel">API + Batch (Camel Focus)</button>
+          <button class="btn btn-xs btn-secondary" data-preset="api_first">API-First &amp; Low Latency</button>
+          <button class="btn btn-xs btn-secondary" data-preset="legacy_erp">Legacy ERP &amp; Hybrid</button>
+          <button class="btn btn-xs btn-secondary" data-preset="event_scale">Event-Driven Streaming</button>
+          <button class="btn btn-xs btn-secondary" data-preset="cost_oss">Cost-Optimized Open Source</button>
+        </div>
+
+        <div id="weightSliders" class="weights-grid"></div>
+
+        <div class="table-wrap">
+          <table class="data-table" id="platformTable">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Platform</th>
+                <th>Category</th>
+                <th>Weighted Score</th>
+                <th>Deployment</th>
+                <th>Primary Role</th>
+                <th>Inspect</th>
+              </tr>
+            </thead>
+            <tbody id="platformTableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="platformDetailDrawer" class="detail-drawer hidden"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RECOMMENDER & TCO -->
+    <section id="tab-recommender" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Enterprise Profile &amp; Architecture Recommender</h2>
+            <span class="pill">Decision Engine</span>
+          </div>
+          <div class="grid-2-tight">
+            <div class="form-row">
+              <label for="profCalls">Monthly API Calls (Millions)</label>
+              <input id="profCalls" type="number" min="1" max="1000" value="35" />
+            </div>
+            <div class="form-row">
+              <label for="profConnectors">Connected Apps / Systems</label>
+              <input id="profConnectors" type="number" min="1" max="200" value="18" />
+            </div>
+            <div class="form-row">
+              <label for="profEnvs">Environments (Dev/Stage/Prod)</label>
+              <input id="profEnvs" type="number" min="1" max="8" value="3" />
+            </div>
+            <div class="form-row">
+              <label for="profDeploy">Deployment Model</label>
+              <select id="profDeploy">
+                <option value="hybrid" selected>Hybrid (Cloud + On-Prem)</option>
+                <option value="cloud">Cloud-Only</option>
+                <option value="on-prem">Air-Gapped On-Premise</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="profTeam">Engineering Team Style</label>
+              <select id="profTeam">
+                <option value="balanced" selected>Balanced (IT + Developers)</option>
+                <option value="low-code">Low-Code / Fast Business Delivery</option>
+                <option value="pro-code">Pro-Code (Java/Go/K8s GitOps)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="profBudget">Budget Tier</label>
+              <select id="profBudget">
+                <option value="mid" selected>Mid-Market / Value-Balanced</option>
+                <option value="startup">Lean / Open-Source First</option>
+                <option value="enterprise">Large Regulated Enterprise</option>
+              </select>
+            </div>
+          </div>
+          <div class="checkbox-row">
+            <label><input type="checkbox" id="profLegacyXml" checked /> Requires Legacy ERP / SOAP / XML Mediation</label>
+            <label><input type="checkbox" id="profEventStream" checked /> Requires Real-Time Event Streaming / Pub-Sub</label>
+          </div>
+          <button id="btnRunRecommend" class="btn btn-primary">Generate Architecture &amp; 3-Yr TCO</button>
+
+          <div id="recommendResult" class="rec-result"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>3-Year Total Cost of Ownership (USD)</h2>
+            <span class="pill">License + Infra + Eng</span>
+          </div>
+          <p class="muted small">Estimated 3-year cumulative TCO including platform licensing/consumption, cloud/infra compute, Year-1 implementation, and Years 2–3 operations.</p>
+          <div id="tcoChart" class="tco-chart"></div>
+          <div class="table-wrap">
+            <table class="data-table compact">
+              <thead>
+                <tr>
+                  <th>Platform</th>
+                  <th>Year 1</th>
+                  <th>Year 2</th>
+                  <th>Year 3</th>
+                  <th>3-Year Total</th>
+                </tr>
+              </thead>
+              <tbody id="tcoTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: TRACES, DLQ & EXPORT -->
+    <section id="tab-observability" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Live Distributed Request Traces</h2>
+            <button id="btnRefreshTraces" class="btn btn-xs btn-secondary">Refresh</button>
+          </div>
+          <div id="tracesList" class="trace-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Dead Letter Queue (DLQ) &amp; Replay</h2>
+            <button id="btnClearDlq" class="btn btn-xs btn-danger">Purge DLQ</button>
+          </div>
+          <p class="muted small">Failed messages after retries or circuit-breaker trips land here. Fix or reset connector faults, then click <strong>Replay</strong>.</p>
+          <div id="dlqList" class="dlq-list"></div>
+
+          <div class="export-box">
+            <h3>Export Complete Evaluation Package</h3>
+            <p class="muted small">Includes weighted 14-platform rankings, recommended composable architecture, 3-year TCO table, live prototype telemetry, and latest benchmark results.</p>
+            <div class="btn-row">
+              <button id="btnExportMd" class="btn btn-primary">Download Markdown Report (.md)</button>
+              <button id="btnExportJson" class="btn btn-secondary">Download JSON Snapshot (.json)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
